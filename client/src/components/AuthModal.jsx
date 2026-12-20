@@ -24,6 +24,7 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess }) {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
 
   if (!isOpen) return null;
 
@@ -47,6 +48,7 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
+    setSuccessMsg('');
 
     if (isRegister) {
       if (password.length < 6) {
@@ -57,31 +59,42 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess }) {
         setErrorMsg('Passwords do not match. Please re-check.');
         return;
       }
-    }
 
-    setLoading(true);
-
-    try {
-      let data;
-      if (isRegister) {
-        data = await registerUser({ name, email, password });
-      } else {
-        data = await loginUser({ email, password });
+      setLoading(true);
+      try {
+        const data = await registerUser({ name, email, password });
+        if (data.token || data.user || data.message) {
+          setSuccessMsg('🎉 Account registered successfully! Please enter your password to sign in.');
+          setIsRegister(false); // Switch to Sign In mode
+          setPassword('');
+          setConfirmPassword('');
+        } else {
+          setErrorMsg(data.message || 'Registration error. Please try again.');
+        }
+      } catch (err) {
+        const serverMsg = err.response?.data?.message || 'Registration failed. Please try again.';
+        setErrorMsg(serverMsg);
+      } finally {
+        setLoading(false);
       }
-
-      if (data.token && data.user) {
-        localStorage.setItem('ecom_auth_token', data.token);
-        localStorage.setItem('ecom_user_info', JSON.stringify(data.user));
-        onAuthSuccess(data.user, isRegister ? 'register' : 'login');
-        onClose();
-      } else {
-        setErrorMsg(data.message || 'Authentication error.');
+    } else {
+      setLoading(true);
+      try {
+        const data = await loginUser({ email, password });
+        if (data.token && data.user) {
+          localStorage.setItem('ecom_auth_token', data.token);
+          localStorage.setItem('ecom_user_info', JSON.stringify(data.user));
+          onAuthSuccess(data.user, 'login');
+          onClose();
+        } else {
+          setErrorMsg(data.message || 'Authentication error.');
+        }
+      } catch (err) {
+        const serverMsg = err.response?.data?.message || 'Authentication failed. Please try again.';
+        setErrorMsg(serverMsg);
+      } finally {
+        setLoading(false);
       }
-    } catch (err) {
-      const serverMsg = err.response?.data?.message || 'Authentication failed. Please try again.';
-      setErrorMsg(serverMsg);
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -183,7 +196,7 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess }) {
         }}>
           <button
             type="button"
-            onClick={() => { setIsRegister(false); setErrorMsg(''); }}
+            onClick={() => { setIsRegister(false); setErrorMsg(''); setSuccessMsg(''); }}
             style={{
               flex: 1,
               padding: '0.55rem',
@@ -202,7 +215,7 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess }) {
           </button>
           <button
             type="button"
-            onClick={() => { setIsRegister(true); setErrorMsg(''); }}
+            onClick={() => { setIsRegister(true); setErrorMsg(''); setSuccessMsg(''); }}
             style={{
               flex: 1,
               padding: '0.55rem',
@@ -232,6 +245,26 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess }) {
               : 'Sign in to access your saved wishlist, price alerts, and personalized ML deals.'}
           </p>
         </div>
+
+        {/* Success Notification Pill */}
+        {successMsg && (
+          <div style={{
+            padding: '0.75rem 1rem',
+            background: 'rgba(16, 185, 129, 0.15)',
+            border: '1px solid rgba(16, 185, 129, 0.4)',
+            borderRadius: 'var(--radius-md)',
+            color: '#34d399',
+            fontSize: '0.84rem',
+            marginBottom: '1.25rem',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.6rem',
+            lineHeight: 1.4
+          }}>
+            <CheckCircle size={18} color="#34d399" style={{ flexShrink: 0 }} />
+            <span>{successMsg}</span>
+          </div>
+        )}
 
         {/* Error Notification Pill */}
         {errorMsg && (

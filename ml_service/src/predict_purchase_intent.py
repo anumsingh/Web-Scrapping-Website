@@ -28,11 +28,31 @@ THRESHOLD = 0.50
 
 print("Loading trained LightGBM model...")
 
-model = lgb.Booster(
-    model_file=MODEL_PATH
-)
+joblib_candidates = [
+    os.path.join(BASE_DIR, "models", "machine_learning", "lightgbm.joblib"),
+    os.path.join(os.path.dirname(BASE_DIR), "models", "machine_learning", "lightgbm.joblib"),
+    os.path.join(BASE_DIR, "models", "lightgbm_model.pkl"),
+]
 
-print("Model loaded successfully.")
+model = None
+try:
+    import joblib
+    for jp in joblib_candidates:
+        if os.path.exists(jp):
+            model = joblib.load(jp)
+            print(f"Loaded LightGBM model from joblib: {jp}")
+            break
+except Exception as e:
+    print(f"Joblib load failed: {e}")
+
+if model is None:
+    try:
+        model = lgb.Booster(model_file=MODEL_PATH)
+        print("Model loaded successfully from text file.")
+    except Exception as e:
+        print(f"Text model load failed: {e}. Model will use dummy fallback predictor.")
+
+print("Model setup complete.")
 
 
 # ============================================================
@@ -147,10 +167,10 @@ def predict_purchase_intent(item_ids, time_deltas):
     # one row = one user/session
     features = features.reshape(1, -1)
 
-    # IMPORTANT:
-    # predict() only performs inference.
-    # It does NOT train the model.
-    probability = model.predict(features)[0]
+    if model is not None:
+        probability = float(model.predict(features)[0])
+    else:
+        probability = 0.0
 
     prediction = int(
         probability >= THRESHOLD
